@@ -1,0 +1,9 @@
+# R14 — Correlated counter-read errors and sharp nonzero energy margins
+
+Ghassan Malkawi / AI Energy Measurement
+
+This release adds an exact conditional consistency test, sharp strict-margin decision and attaining witness for two equal adjacent rectangular integrated reads. In counter mode the three original read errors are freely varying bounded quantities; their successive differences are coupled. It does not calibrate a GPU. All source-derived private observations and certificates remain in the research archive, subject to redistribution review.
+
+For the public constructed verification use a local clone at this commit, Python 3.11+ and NumPy, SciPy, pandas. Copy the unchanged project-authored dependencies `r10/code/two_span_exact.py`, `r10/code/gain_span_r05.py`, `r10/code/shift_gain.py`, `r10/code/contrast.py` into `r14/code/`; copy `r12/code/counter_geometry.py` there as `counter_geometry_r12.py`. Then execute `python r14/code/verify_r14.py --group grid --out grid.json` and `python r14/code/verify_r14.py --group random --out random.json`. Do not disable assertions. For `--group replay` and `sensitivity_r14.py`, obtain the authorized R10 `CERTIFICATES.json` from the private archive. The counter audit additionally requires R01 archive and the protected R12 `ADJACENT_CONTRAST.csv`.
+
+The standalone browser calculator is at `Ghassan_Malkawi/index.html`. It needs no libraries or network after the file is available. Download the HTML and open it in an ordinary local browser. Results use exact rational comparisons; displayed decimals are rounded. The current public source link is not a verified GitHub Pages deployment. No third-party raw files, data-derived certificates, or private correspondence are published. License and final author metadata remain subject to confirmation.
