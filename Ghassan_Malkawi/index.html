@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI Energy Measurement Studio | Decision Calculator</title>
+<style>
+:root{color-scheme:light;--ink:#142e43;--muted:#526577;--line:#cdd8e2;--blue:#215c86}*{box-sizing:border-box}body{margin:0;background:#f3f6f9;font:16px/1.5 system-ui,sans-serif;color:var(--ink)}main{max-width:960px;margin:auto;padding:28px 20px 48px}h1{font-size:30px;line-height:1.2;margin:0 0 8px}h2{font-size:19px;margin:0 0 12px}p{margin:8px 0}header p,.note{color:var(--muted)}section{background:white;border:1px solid var(--line);border-radius:10px;padding:20px;margin-top:18px}fieldset{border:0;padding:0;margin:0;min-width:0}legend{font-size:15px;font-weight:650;margin-bottom:8px}label{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:600}input,select,button{font:inherit;border:1px solid #a8b8c9;border-radius:6px;padding:8px 10px;min-width:0;background:white;color:var(--ink)}button{cursor:pointer;background:var(--blue);color:white;border:0;font-weight:650}button.secondary{background:#e8eef4;color:var(--ink);border:1px solid var(--line)}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:12px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.result{font-size:24px;font-weight:700;margin:6px 0 12px}.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.metric{border:1px solid var(--line);padding:12px;border-radius:6px}.metric span{display:block;font-size:13px;color:var(--muted)}.metric strong{font-size:20px;overflow-wrap:anywhere}small{display:block;color:var(--muted);font-size:13px}code{overflow-wrap:anywhere}.hidden{display:none}a{color:var(--blue)}@media(max-width:650px){.grid,.cards{grid-template-columns:1fr 1fr}main{padding:18px 12px}h1{font-size:24px}}@media(max-width:420px){.grid,.cards{grid-template-columns:1fr}}
+</style></head><body><main><header><h1>AI Energy Measurement Studio</h1><p>Exact two-window energy decision calculator · R14</p><p>Determine whether a strict energy difference exceeds a chosen margin under explicitly supplied bounds. Runs entirely in this browser, including offline use.</p></header>
+<section><h2>1. Measurement contract</h2><label>Observation mode<select id="mode"><option value="counter">Three cumulative readings (shared middle error)</option><option value="independent">Two independent bounded increment errors</option></select></label>
+<form id="form"><div class="grid">
+<label>Window duration h (ms)<input id="h" value="100" required></label>
+<label>Timing half-width δ (ms)<input id="d" value="20" required></label>
+<label>Power bound M (W)<input id="M" value="1200" required></label>
+<label>Minimum gain<input id="gl" value="0.9" required></label>
+<label>Maximum gain<input id="gu" value="1.1" required></label>
+<label>Required strict margin m (J)<input id="margin" value="0" required></label>
+</div><div id="counter" class="grid">
+<label>Original read r₀ (J)<input id="r0" value="0"></label>
+<label>Original read r₁ (J)<input id="r1" value="30"></label>
+<label>Original read r₂ (J)<input id="r2" value="100"></label>
+<label>Read error b₀ (J)<input id="b0" value="0.25"></label>
+<label>Read error b₁ (J)<input id="b1" value="0.25"></label>
+<label>Read error b₂ (J)<input id="b2" value="0.25"></label>
+</div><div id="independent" class="grid hidden">
+<label>Increment yA (J)<input id="yA" value="30"></label>
+<label>Increment yB (J)<input id="yB" value="70"></label>
+<label>Increment error eA (J)<input id="eA" value="0.5"></label>
+<label>Increment error eB (J)<input id="eB" value="0.5"></label>
+</div><div class="actions"><button type="submit">Calculate decision</button><button class="secondary" id="example" type="button">Load worked example</button><button class="secondary" id="export" type="button">Export result CSV</button></div>
+</form><p class="note">All inputs are decimal numbers (no scientific notation). Bounds are deterministic, not statistical confidence intervals. Require adjacent equal effective durations, uniform 0 ≤ P ≤ M, a common clock translation and a stable positive gain. In counter mode the original read errors may independently range within their stated bounds; differencing couples the increment errors.</p></section>
+<section aria-live="polite"><h2>2. Exact decision</h2><div id="status" class="result"></div><div class="cards"><div class="metric"><span>Measured difference (J)</span><strong id="z">—</strong></div><div class="metric"><span>Strict threshold (J)</span><strong id="threshold">—</strong></div><div class="metric"><span>Minimum compatible |D| (J)</span><strong id="rho">—</strong></div><div class="metric"><span>Critical half-width (ms)</span><strong id="critical">—</strong></div><div class="metric"><span>Exact consistency test</span><strong id="feasible">—</strong></div><div class="metric"><span>Required margin (J)</span><strong id="outmargin">—</strong></div></div><p id="explanation"></p><small id="exact"></small></section>
+<section><h2>3. Scope and reproducibility</h2><p>The result is an exact conditional mathematical certificate, not evidence of physical instrument calibration. Equality at a threshold never certifies a strict inequality. A feasible unresolved result means a compatible world violates the requested strict margin; it need not contain an exact tie when the margin is positive.</p><p>See <a href="https://github.com/shaikhamalkawi-ux/ai-energy-measurement">Ghassan Malkawi / AI Energy Measurement</a>. The default example is constructed and contains no third-party data.</p></section>
+</main><script id="engine">
+const gcd=(a,b)=>{a=a<0n?-a:a;while(b){let t=a%b;a=b;b=t;}return a||1n;};
+function R(n,d=1n){if(d===0n)throw Error("Zero denominator");if(d<0n){n=-n;d=-d;}let k=gcd(n,d);return [n/k,d/k];}
+const add=(a,b)=>R(a[0]*b[1]+b[0]*a[1],a[1]*b[1]);
+const neg=a=>R(-a[0],a[1]),sub=(a,b)=>add(a,neg(b)),mul=(a,b)=>R(a[0]*b[0],a[1]*b[1]),div=(a,b)=>R(a[0]*b[1],a[1]*b[0]);
+const cmp=(a,b)=>{let d=a[0]*b[1]-b[0]*a[1];return d<0n?-1:d>0n?1:0;};
+const max=(...a)=>a.reduce((x,y)=>cmp(x,y)>=0?x:y), min=(...a)=>a.reduce((x,y)=>cmp(x,y)<=0?x:y),abs=a=>a[0]<0n?neg(a):a;
+const zero=R(0n),two=R(2n),thousand=R(1000n);
+function parse(s){s=String(s).trim();if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s)||s.length>60)throw Error("Enter finite decimal values (up to 60 characters).");let sign=s[0]==="-"?-1n:1n;s=s.replace(/^[+-]/,"");let [a,b=""]=s.split(".");return R(sign*BigInt((a||"0")+b),10n**BigInt(b.length));}
+function calculate(v){
+ let h=div(parse(v.h),thousand),d=div(parse(v.d),thousand),M=parse(v.M),gl=parse(v.gl),gu=parse(v.gu),m=parse(v.margin);
+ if(cmp(h,zero)<=0||cmp(d,zero)<0||cmp(d,h)>0||cmp(M,zero)<0||cmp(gl,zero)<=0||cmp(gl,gu)>0||cmp(m,zero)<0)throw Error("Require h > 0, 0 ≤ δ ≤ h, M ≥ 0, 0 < minimum gain ≤ maximum gain, and m ≥ 0.");
+ let ya,yb,eA,eB,B;
+ if(v.mode==="counter"){let a=parse(v.r0),b=parse(v.r1),c=parse(v.r2);ya=sub(b,a);yb=sub(c,b);let b0=parse(v.b0),b1=parse(v.b1),b2=parse(v.b2);if(cmp(min(b0,b1,b2),zero)<0)throw Error("Read errors must be nonnegative.");eA=add(b0,b1);eB=add(b1,b2);B=add(b0,b2);}
+ else{ya=parse(v.yA);yb=parse(v.yB);eA=parse(v.eA);eB=parse(v.eB);if(cmp(min(eA,eB),zero)<0)throw Error("Increment errors must be nonnegative.");B=add(eA,eB);}
+ let cap=mul(gu,mul(M,h)),z=sub(yb,ya),Y=add(ya,yb),E=add(eA,eB),lA=max(zero,sub(ya,eA)),uA=min(cap,add(ya,eA)),lB=max(zero,sub(yb,eB)),uB=min(cap,add(yb,eB));
+ let feasible=cmp(lA,uA)<=0&&cmp(lB,uB)<=0&&cmp(max(add(lA,lB),sub(Y,B)),min(add(uA,uB),add(Y,B)))<=0;
+ let allowance=mul(two,mul(M,d)),T=add(E,mul(gu,add(allowance,m)));
+ if(!feasible)return {status:"inconsistent",feasible,z,T,m,rho:null,critical:null};
+ let rho=max(zero,sub(div(sub(abs(z),E),gu),allowance)),numerator=sub(sub(abs(z),E),mul(gu,m)),critical=cmp(M,zero)>0&&cmp(numerator,zero)>0?mul(thousand,div(numerator,mul(two,mul(gu,M)))):null;
+ let status=cmp(z,T)>0?"positive":cmp(z,neg(T))<0?"negative":"unresolved";
+ return {status,feasible,z,T,m,rho,critical};
+}
+const exact=a=>a===null?"":a[0].toString()+(a[1]===1n?"":"/"+a[1]);
+const pretty=a=>a===null?"—":(Number(a[0])/Number(a[1])).toLocaleString("en-US",{maximumFractionDigits:6});
+if(typeof module!=="undefined")module.exports={calculate,exact};
+</script><script>
+const by=id=>document.getElementById(id), ids=["mode","h","d","M","gl","gu","margin","r0","r1","r2","b0","b1","b2","yA","yB","eA","eB"];let last=null;
+function values(){return Object.fromEntries(ids.map(x=>[x,by(x).value]));}
+function display(){try{let v=values(),r=calculate(v);last={v,r};by("status").textContent=({positive:"Certified: B exceeds A by more than m",negative:"Certified: A exceeds B by more than m",unresolved:"Requested strict margin is unresolved",inconsistent:"Inconsistent readings — no decision"})[r.status];for(let [id,k] of [["z","z"],["threshold","T"],["rho","rho"],["critical","critical"],["outmargin","m"]])by(id).textContent=pretty(r[k]);by("feasible").textContent=r.feasible?"Feasible":"Inconsistent";by("explanation").textContent=r.feasible?(r.status==="unresolved"?"There is a compatible world that does not exceed the requested strict margin. A critical timing value, if shown, must be satisfied strictly and within the declared contract.":"The requested strict margin holds in every compatible world under the supplied bounds."):"The bounds and observations cannot hold together. Check units, read errors and the observation contract before calculating a sign.";by("exact").textContent="Exact rational values: z = "+exact(r.z)+", threshold = "+exact(r.T)+(r.rho!==null?", minimum |D| = "+exact(r.rho):"")+(r.critical!==null?", critical ms = "+exact(r.critical):"")+". Displayed decimals are rounded.";}catch(e){last=null;by("status").textContent=e.message;["z","threshold","rho","critical","outmargin","feasible"].forEach(i=>by(i).textContent="—");by("explanation").textContent="";by("exact").textContent="";}}
+by("form").addEventListener("submit",e=>{e.preventDefault();display();});by("mode").addEventListener("change",()=>{by("counter").classList.toggle("hidden",by("mode").value!=="counter");by("independent").classList.toggle("hidden",by("mode").value!=="independent");display();});
+by("example").onclick=()=>{let v={mode:"counter",h:"100",d:"20",M:"1200",gl:"0.9",gu:"1.1",margin:"0",r0:"0",r1:"30",r2:"100",b0:"0.25",b1:"0.25",b2:"0.25",yA:"30",yB:"70",eA:"0.5",eB:"0.5"};for(let [k,x] of Object.entries(v))by(k).value=x;by("mode").dispatchEvent(new Event("change"));};
+by("export").onclick=()=>{display();if(!last)return;let {v,r}=last;let obj={...v,status:r.status,feasible:String(r.feasible),raw_difference_J:exact(r.z),strict_threshold_J:exact(r.T),minimum_abs_contrast_J:exact(r.rho),critical_halfwidth_ms:exact(r.critical)};const csv=s=>'"'+String(s).replace(/"/g,'""')+'"';let blob=new Blob([Object.keys(obj).map(csv).join(",")+"\n"+Object.values(obj).map(csv).join(",")+"\n"],{type:"text/csv"});let a=document.createElement("a");let u=URL.createObjectURL(blob);a.href=u;a.download="energy_decision_result.csv";a.click();URL.revokeObjectURL(u);};display();
+</script></body></html>
