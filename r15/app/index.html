@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GPU Energy Measurement Design — R15</title>
+<style>body{font-family:system-ui,sans-serif;max-width:900px;margin:32px auto;padding:0 16px;color:#172737;background:#f6f8fa}h1{font-size:1.8rem}section{background:white;border:1px solid #d4dce2;border-radius:10px;padding:18px;margin:16px 0}textarea,pre{width:100%;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid #c5d0da;border-radius:6px;background:#f9fafc;font:14px ui-monospace,monospace}button{font:inherit;padding:8px 12px;border:1px solid #47647a;border-radius:5px;background:#fff;color:#203d5c;cursor:pointer;margin:4px}button.primary{background:#203d5c;color:white}small{color:#40586e}label{display:block;margin-bottom:6px;font-weight:600}</style></head>
+<body><h1>GPU Energy Measurement Design</h1><p>R15 · fixed-target minimax sampling and unequal-duration energy comparison</p>
+<section><h2>1. Select a measurement contract</h2><button id="design">Load sampling example</button><button id="contrast">Load counter example</button><p><small>Sampling assumes exact instantaneous power observations and independently justified slope bounds. Counter mode assumes exact timestamps. For independent or shared timing uncertainty, use the accompanying Python region solver. No empirical calibration is inferred.</small></p>
+<label for="upload">Import a JSON case</label><input id="upload" type="file" accept=".json,application/json"><label for="input" style="margin-top:12px">Edit inputs (seconds, watts, joules)</label><textarea id="input" rows="13" spellcheck="false"></textarea><button class="primary" id="run">Calculate</button><button id="sample">Save input example</button></section>
+<section><h2>2. Result</h2><pre id="result">Choose an example or upload a case.</pre><button id="export">Export result JSON</button><button id="exportcsv">Export result CSV</button><p><small>Computed locally in this browser. The code does not transmit data. Strict margins near numerical boundaries are unresolved; not a formal rational proof.</small></p></section>
+<script>
+
+function solve(c){
+ const finite=x=>typeof x==="number"&&Number.isFinite(x);
+ const arr=x=>Array.isArray(x)&&x.every(finite);
+ if(c.mode==="design"){
+  let t=c.times, br=c.breaks, l=c.rates, M=c.M, K=c.budget, eta=c.tolerance;
+  if(!arr(t)||!arr(br)||!arr(l)||!finite(M)||M<0||t.length<2||t.length>256||br.length!==l.length+1||!l.length||l.some(x=>x<=0)||!Number.isInteger(K)||K<2||K>t.length||!finite(eta)||eta<0||t.some((x,i)=>i&&x<=t[i-1])||br.some((x,i)=>i&&x<=br[i-1])||br[0]>t[0]||br.at(-1)<t.at(-1))throw Error("Invalid contract: sorted times, positive phase slopes, nonnegative cap/tolerance and legal read budget required (max 256 candidates).");
+  let S=[0];for(let j=0;j<l.length;j++)S.push(S[j]+l[j]*(br[j+1]-br[j]));
+  function interp(x,xs,ys){let i=0;while(i<xs.length-2&&x>xs[i+1])i++;return ys[i]+(ys[i+1]-ys[i])*(x-xs[i])/(xs[i+1]-xs[i]);}
+  let s=t.map(x=>interp(x,br,S)),N=t.length,C=Array.from({length:N},()=>Array(N).fill(Infinity));
+  for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){
+   let half=(s[j]-s[i])/2,k=Math.min(half,M/2),kn=[t[i],t[j],...br.filter(x=>x>t[i]&&x<t[j]),interp(s[i]+k,S,br),interp(s[j]-k,S,br)].sort((a,b)=>a-b);
+   let cost=0, val=x=>Math.max(0,Math.min(interp(x,br,S)-s[i],s[j]-interp(x,br,S),M/2));for(let z=1;z<kn.length;z++)cost+=(kn[z]-kn[z-1])*(val(kn[z])+val(kn[z-1]))/2;C[i][j]=cost;
+  }
+  let F=Array.from({length:N+1},()=>Array(N).fill(Infinity)),P=Array.from({length:N+1},()=>Array(N).fill(-1));F[1][0]=0;
+  let minReads=null, rr;
+  for(let k=2;k<=N;k++){for(let j=k-1;j<N;j++)for(let i=k-2;i<j;i++){let v=F[k-1][i]+C[i][j];if(v<F[k][j]){F[k][j]=v;P[k][j]=i;}}if(minReads===null&&F[k][N-1]<=eta)minReads=k;}
+  function sched(k){let q=N-1,ix=[q];for(let j=k;j>1;j--){q=P[j][q];ix.push(q)}return ix.reverse().map(i=>t[i]);}
+  let ui=[0];for(let j=1;j<K-1;j++){let target=t[0]+(t.at(-1)-t[0])*j/(K-1),b=ui.at(-1)+1;for(let i=b+1;i<=N-(K-j);i++)if(Math.abs(t[i]-target)<Math.abs(t[b]-target))b=i;ui.push(b);}ui.push(N-1);
+  let ur=0;for(let j=1;j<ui.length;j++)ur+=C[ui[j-1]][ui[j]];
+  return {mode:"design",status:F[K][N-1]<=eta?"TOLERANCE MET AT BUDGET":"BUDGET DOES NOT MEET TOLERANCE",budget:K,times_s:sched(K),radius_J:F[K][N-1],uniform_radius_J:ur,minimum_reads:minReads,minimum_schedule_s:minReads===null?null:sched(minReads),all_catalogue_radius_J:F[N][N-1],contract:"Fixed target; exact instantaneous point reads; declared amplitude cap and metric Lipschitz bound. No physical calibration."};
+ }else if(c.mode==="contrast"){
+  const a=c.a,b=c.b,y=c.increments,err=c.errors,g=c.gain,M=c.M,m=c.margin;
+  if(![a,b,M,m].every(finite)||a<=0||b<=0||M<0||m<0||!arr(y)||y.length!==2||!arr(err)||err.length!==3||err.some(x=>x<0)||!arr(g)||g.length!==2||g[0]<=0||g[0]>g[1]||!["energy","mean_power"].includes(c.target))throw Error("Invalid zero-jitter counter contract.");
+  let A=[],B=[];function add(v,b){A.push(v);B.push(b)}
+  add([1,0,0,0],1/g[0]);add([-1,0,0,0],-1/g[1]);
+  for(let i=0;i<3;i++)for(const s of [-1,1]){let v=[-err[i],0,0,0];v[i+1]=s;add(v,0)}
+  let x=[y[0],1,-1,0],z=[y[1],0,1,-1];
+  add(x,M*a);add(x.map(v=>-v),0);add(z,M*b);add(z.map(v=>-v),0);
+  let w=c.target==="energy"?[-1,1]:[-1/a,1/b],obj=x.map((v,i)=>w[0]*v+w[1]*z[i]);
+  let dot=(v,q)=>v.reduce((s,u,i)=>s+u*q[i],0),low=Infinity,high=-Infinity,count=0;
+  function lin(rows){let Q=rows.map(i=>[...A[i],B[i]]);for(let k=0;k<4;k++){let j=k;for(let i=k+1;i<4;i++)if(Math.abs(Q[i][k])>Math.abs(Q[j][k]))j=i;[Q[j],Q[k]]=[Q[k],Q[j]];if(Math.abs(Q[k][k])<1e-12)return null;let s=Q[k][k];Q[k]=Q[k].map(x=>x/s);for(let i=0;i<4;i++)if(i!==k){let f=Q[i][k];Q[i]=Q[i].map((x,j)=>x-f*Q[k][j]);}}return Q.map(r=>r[4]);}
+  for(let i=0;i<A.length;i++)for(let j=i+1;j<A.length;j++)for(let k=j+1;k<A.length;k++)for(let l=k+1;l<A.length;l++){let q=lin([i,j,k,l]);if(q&&q.every(finite)&&A.every((v,h)=>dot(v,q)<=B[h]+1e-8)){let d=dot(obj,q);low=Math.min(low,d);high=Math.max(high,d);count++;}}
+  if(!count)return {mode:"contrast",status:"NO FEASIBLE VERTEX FOUND (check contract; numerical boundary possible)"};
+  let eps=1e-7*Math.max(1,Math.abs(low),Math.abs(high),m);
+  return {mode:"contrast",status:low>m+eps?"POSITIVE STRICT MARGIN":high<-m-eps?"NEGATIVE STRICT MARGIN":"UNRESOLVED",lower:low,upper:high,minimum_magnitude:Math.max(0,low,-high),unit:c.target==="energy"?"J":"W",contract:"Fixed exact nominal timestamps; bounded original read errors; shared positive gain; bounded power. Floating-point vertex calculation. For timestamp uncertainty or multiple reads use Python region solver."};
+ }else throw Error("Choose design or contrast mode.");
+}
+
+const d={mode:"design",times:[0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1],breaks:[0,.4,.7,1],rates:[50,500,80],M:400,budget:5,tolerance:10};
+const c={mode:"contrast",a:.1,b:.2,increments:[20,30],errors:[.25,.25,.25],gain:[.9,1.1],M:400,target:"mean_power",margin:0};
+const $=id=>document.getElementById(id);let last=null;
+function load(x){$("input").value=JSON.stringify(x,null,2);last=null;$("result").textContent="Ready."}
+$("design").onclick=()=>load(d);$("contrast").onclick=()=>load(c);
+$("upload").onchange=async e=>{try{load(JSON.parse(await e.target.files[0].text()))}catch(ex){$("result").textContent=ex.message}};
+$("run").onclick=()=>{try{last=solve(JSON.parse($("input").value));$("result").textContent=JSON.stringify(last,null,2)}catch(ex){last=null;$("result").textContent="Invalid or unresolved input: "+ex.message}};
+function save(text,type,name){const u=URL.createObjectURL(new Blob([text],{type})),a=document.createElement("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+$("sample").onclick=()=>save($("input").value,"application/json","r15-case.json");$("export").onclick=()=>{if(last)save(JSON.stringify(last,null,2),"application/json","r15-result.json")};
+$("exportcsv").onclick=()=>{if(last){let rows=Object.entries(last).map(([k,v])=>[k,JSON.stringify(v)].map(x=>'"'+x.replaceAll('"','""')+'"').join(","));save("field,value\n"+rows.join("\n"),"text/csv","r15-result.csv")}};load(d);
+</script></body></html>
