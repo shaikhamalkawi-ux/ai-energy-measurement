@@ -1,0 +1,37 @@
+{
+  "record_type": "public source checksum subset",
+  "originals": [
+    {
+      "filename": "20261002120643-TECHHOUSE-power-power2-rayspheres.h5",
+      "darus_file_id": 661502,
+      "download_url": "https://darus.uni-stuttgart.de/api/access/datafile/661502",
+      "size_bytes": 11715498,
+      "md5": "8d85bcfb428927c8526b9f7f3fe76dd2",
+      "sha256": "a47f7b68a0edd8ffadf6f18703014b771b43d55197b9c22f3c9f019be053b446"
+    },
+    {
+      "filename": "20261002120643-TECHHOUSE-timings-power2-rayspheres.csv",
+      "darus_file_id": 661518,
+      "download_url": "https://darus.uni-stuttgart.de/api/access/datafile/661518",
+      "size_bytes": 14202,
+      "md5": "c48b73940e0fae79f1cd8e2605ab880a",
+      "sha256": "35afc097cec364d852fe05f47d265894fd98f9fe5b2c199b5d15c905fef08bc9"
+    },
+    {
+      "filename": "20261002121122-TECHHOUSE-power-power2-rayspheres.h5",
+      "darus_file_id": 661438,
+      "download_url": "https://darus.uni-stuttgart.de/api/access/datafile/661438",
+      "size_bytes": 12035498,
+      "md5": "dfc51308adb626db659ab95e273f7ecf",
+      "sha256": "5a024e6d482effd2ebc270cd793fd3a78c2bef307bb824154adf5c583c6fc1ae"
+    },
+    {
+      "filename": "20261002121122-TECHHOUSE-timings-power2-rayspheres.csv",
+      "darus_file_id": 661450,
+      "download_url": "https://darus.uni-stuttgart.de/api/access/datafile/661450",
+      "size_bytes": 14993,
+      "md5": "de2f06e879af5987f8a6f28e2a9f5841",
+      "sha256": "2634dba6210c4f0b78aa7757a80fea751b25ff21a1f38b495ec29d696e052f38"
+    }
+  ]
+}

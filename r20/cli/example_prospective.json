@@ -1,0 +1,12 @@
+{
+  "raw_cap_W": "1", "delta_s": "2",
+  "old_times_s": ["0", "10", "20"],
+  "old_counter_J": ["0", "4", "10"],
+  "old_error_J": ["1", "1", "1"],
+  "target_times_s": ["0", "10", "20"],
+  "candidates": [
+    {"time_s": "5", "error_J": "1"},
+    {"time_s": "10", "error_J": "0"},
+    {"time_s": "15", "error_J": "1"}
+  ]
+}

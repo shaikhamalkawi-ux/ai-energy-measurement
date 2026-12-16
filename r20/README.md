@@ -1,0 +1,25 @@
+# Ghassan Malkawi / AI Energy Measurement — R20 implementation release
+
+**Scientific baseline: R19 (17 December 2026).** The release implements already proved conditional decision rules. It adds software verification and publication support, not a new physical experiment, calibration, or mathematical theorem.
+
+## Start here
+
+- `app/index.html`: self-contained English-language HTML. Download and open in a browser that permits local files; no server, package installation, external libraries, telemetry, or network calls. Two calculation modes: equal-window bounded-error sign/margin rule with common timing shift, and exact known-time cumulative-read-chain analysis (energy or mean power). Both use rational arithmetic. The third tab explains how to run the separate Python prospective solver. Example CSVs are synthetic, not hardware profiles. Excel users can save the template as UTF-8 CSV. Results export as JSON, including exact fractions where necessary.
+- `cli/prospective_cli.py`: exact-certified shared-shift finite-catalogue prospective comparison in **raw counter units**. Selects one candidate before its outcome is observed, or no read when no guaranteed width reduction is available. Inputs are decimal strings, 3–12 ordered old times, at most 8 candidates, a positive constant raw cap, and 3 fixed target knots. Precision and magnitude checks protect the underlying integer nJ representation. Requires Python 3.13 and the packages in `cli/requirements.txt`. From `cli/`, run `python prospective_cli.py example_prospective.json`. Do not run with `-O`. A failed exact certificate is reported separately from model inconsistency. This is not a live acquisition policy or an exact unknown-gain physical-diameter solver.
+- `code/`: preserved R19 project-authored analysis and verification scripts for earlier theoretical and recorded-channel checks. See the accompanying paper and supplement for the full contracts, admissible inputs and limitations. The earlier R15 instantaneous-sampling design remains in the separately versioned R15 release; it is not silently replaced by the counter tool.
+
+## Verification
+
+Run the original theoretical checks from `cli/`: `python verify_known_time.py known.json`, `python verify_timing_value.py timing.json`. From the repository's R20 folder, `python verification/test_app.py` compares the identical browser engine with the Python chain and independent regional LP solvers (Node.js also required). `python verification/test_browser.py` exercises the UI with Chromium and Playwright; `CHROMIUM_PATH` can override the executable path. The audited environment blocked direct `file://` navigation, so the exact generated HTML was loaded in memory for UI tests; the file has no external dependencies. `python verification/test_prospective.py` exercises the CLI, including invalid input. These are computational tests, not independent human proof review or metrological validation.
+
+## Recorded-data reproducibility (separate from the app)
+
+The private research package preserves the exact R19 source, original output tables and the preceding release archive. Public code does not redistribute original or restricted data, private metadata or derived trace tables. Obtain original source data from their providers under applicable conditions, and use the exact archive layout and hashes specified by the paper's supplementary materials and the research package. The original R01 archive is needed for the HotCarbon and Yang replay scripts; the required original Yang decoder is not redistributed here. `code/stuttgart_contrast.py SOURCE_DIR OUTPUT_DIR` uses the source files listed in `provenance/stuttgart_6516_checksum_manifest.json` (copy that manifest into SOURCE_DIR). `code/ps3_transfer.py ORIGINAL_ZIP OUTPUT_DIR` reads the pinned PowerSensor3 archive. Install the version-specific requirements supplied in the full research package. These replays compare recorded channels and interpolation/shift scenarios; they do not establish a calibrated cumulative counter.
+
+## Correct interpretation
+
+A strict-margin certificate is conditional on the stated measurement contract and independently justified bounds. An unresolved margin is not necessarily a compatible tie; a separate flag indicates whether a tie is admitted. A rejected chain is not a diagnosed sensor fault. Increasing the number of observations can reveal inconsistency rather than reduce uncertainty. Additional reads at the same precision need not help. Positive-shift null improvements in the recorded panel are not a universal no-contraction theorem. Exact-time known-gain intervals and upper-gain raw intervals must not be interchanged.
+
+## Remaining gates
+
+Physical calibration, synchronized same-boundary counter/reference records, human review, and author/journal approval remain pending. No public claim of improved electrical accuracy or live polling savings is made. Third-party sources retain their original rights and access conditions; no new third-party redistribution permission or software license is asserted by this release.
